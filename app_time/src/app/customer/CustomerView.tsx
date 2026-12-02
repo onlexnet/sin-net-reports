@@ -1,5 +1,6 @@
 import _ from "lodash";
 import React, { MouseEventHandler } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { v1 as uuid } from 'uuid';
 import { useGetUsers } from "../../api/useGetUsers";
 import { AuthorizationGroup, CustomerContactInput, CustomerInput, CustomerSecretExInput, CustomerSecretInput, useRemoveCustomerMutation, useSaveCustomerMutation } from "../../components/.generated/components";
@@ -127,6 +128,9 @@ interface CustomerViewProps {
 }
 
 export const CustomerView: React.FC<CustomerViewProps> = props => {
+
+    const [customerAuthorizationsExpanded, setCustomerAuthorizationsExpanded] = React.useState(false);
+    const customerAuthorizationsId = React.useId();
 
     const obsluga = [
         { key: 'Obsługiwany', text: 'Obsługiwany' },
@@ -623,9 +627,31 @@ export const CustomerView: React.FC<CustomerViewProps> = props => {
                 ].map(({ group, label }) => (
                 <section key={group} aria-label={label}>
                 <div className="flex items-center gap-3 my-3">
-                    <span className="text-sm font-semibold text-muted-foreground whitespace-nowrap">{label}:</span>
-                    <Separator className="flex-1" />
+                    {group === AuthorizationGroup.Customer ? (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-auto justify-start p-0 text-sm font-semibold text-red-700 dark:text-red-400"
+                            aria-expanded={customerAuthorizationsExpanded}
+                            aria-controls={customerAuthorizationsId}
+                            onClick={() => setCustomerAuthorizationsExpanded(current => !current)}
+                        >
+                            {customerAuthorizationsExpanded
+                                ? <ChevronDown aria-hidden="true" />
+                                : <ChevronRight aria-hidden="true" />}
+                            {label}:
+                        </Button>
+                    ) : (
+                        <span className="text-sm font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">{label}:</span>
+                    )}
+                    <Separator className={group === AuthorizationGroup.Customer
+                        ? "flex-1 bg-red-700 dark:bg-red-400"
+                        : "flex-1 bg-blue-700 dark:bg-blue-400"} />
                 </div>
+                <div
+                    id={group === AuthorizationGroup.Customer ? customerAuthorizationsId : undefined}
+                    hidden={group === AuthorizationGroup.Customer && !customerAuthorizationsExpanded}
+                >
                 {model.AutoryzacjeEx.filter(item => item.authorizationGroup === group).map(item => (
                     <UserPasswordItemExt
                         key={item.localKey}
@@ -672,6 +698,7 @@ export const CustomerView: React.FC<CustomerViewProps> = props => {
                         }));
                     }}
                 />
+                </div>
                 </section>
                 ))}
                 <div className="flex items-center gap-3 my-3">
