@@ -1,5 +1,6 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AuthorizationGroup, CustomerSecretExInput, CustomerSecretInput, GetCustomerQuery, SaveCustomerMutationVariables } from "../../components/.generated/components";
 import { rootReducer } from "../../store/reducers";
 import { CustomerView, CustomerViewEntry, SecretExModel, SecretModel } from "./CustomerView";
@@ -39,6 +40,9 @@ const callbacks = { itemSaved: jest.fn(), itemRemoved: jest.fn() };
 const section = (group: AuthorizationGroup) => screen.getByRole("region", {
     name: group === AuthorizationGroup.Sinnet ? "Autoryzacje SinNet" : "Autoryzacje Klienta"
 });
+const toggleCustomerAuthorizations = () => fireEvent.click(screen.getByRole("button", {
+    name: "Autoryzacje Klienta:"
+}));
 const entry = (): CustomerViewEntry => ({
     KlientNazwa: "Clinic", autoryzacje: [], autoryzacjeEx: [], kontakty: []
 });
@@ -86,8 +90,42 @@ beforeEach(() => {
     mockCustomerData = undefined;
 });
 
+it("collapses customer authorizations by default and preserves edits when toggled with mouse or keyboard", async () => {
+    const user = userEvent.setup();
+    const initial = entry();
+    initial.autoryzacje = [credential(AuthorizationGroup.Sinnet), credential(AuthorizationGroup.Customer)];
+    initial.autoryzacjeEx = [extendedCredential(AuthorizationGroup.Customer)];
+    render(<CustomerView id={id} entry={initial} {...callbacks} />);
+    const toggle = screen.getByRole("button", { name: "Autoryzacje Klienta:" });
+    const customer = within(section(AuthorizationGroup.Customer));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(customer.queryByRole("combobox")).not.toBeInTheDocument();
+    customer.getAllByPlaceholderText("Has\u0142o").forEach(input => expect(input).not.toBeVisible());
+    expect(within(section(AuthorizationGroup.Sinnet)).getByPlaceholderText("Has\u0142o")).toBeVisible();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(customer.getByRole("combobox")).toBeVisible();
+    customer.getAllByPlaceholderText("Has\u0142o").forEach(input => expect(input).toBeVisible());
+    fireEvent.change(customer.getAllByPlaceholderText("Has\u0142o")[1], { target: { value: "edited-password" } });
+    await user.click(toggle);
+    expect(customer.getByDisplayValue("edited-password")).not.toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(customer.getByDisplayValue("edited-password")).toBeVisible();
+    await user.keyboard(" ");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz i wyjd\u017a" }));
+    expect(mockSave.mock.calls[0][0].variables.secrets).toEqual(expect.arrayContaining([
+        expect.objectContaining({ authorizationGroup: AuthorizationGroup.Customer, password: "edited-password" }),
+        expect.objectContaining({ authorizationGroup: AuthorizationGroup.Sinnet, password: "pass" })
+    ]));
+});
+
 it("shows both empty sections in order and adds both formats to the selected group", () => {
     render(<CustomerView id={id} entry={entry()} {...callbacks} />);
+    toggleCustomerAuthorizations();
     const sinnet = section(AuthorizationGroup.Sinnet);
     const customer = section(AuthorizationGroup.Customer);
     expect(sinnet.compareDocumentPosition(customer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -115,6 +153,7 @@ it("preserves identical cross-group credentials through edits, saves, and actual
     initial.autoryzacje = [credential(AuthorizationGroup.Sinnet), credential(AuthorizationGroup.Customer)];
     initial.autoryzacjeEx = [extendedCredential(AuthorizationGroup.Sinnet), extendedCredential(AuthorizationGroup.Customer)];
     const { unmount } = render(<CustomerView id={id} entry={initial} {...callbacks} />);
+    toggleCustomerAuthorizations();
     const customer = within(section(AuthorizationGroup.Customer));
     fireEvent.change(customer.getAllByPlaceholderText("Has\u0142o")[0], { target: { value: "new-extended" } });
     fireEvent.change(customer.getAllByPlaceholderText("Has\u0142o")[1], { target: { value: "new-standard" } });
@@ -136,6 +175,7 @@ it("preserves identical cross-group credentials through edits, saves, and actual
     reloadFromSave();
     unmount();
     renderLoadedCustomer();
+    toggleCustomerAuthorizations();
     expect(within(section(AuthorizationGroup.Sinnet)).getAllByDisplayValue("pass")).toHaveLength(2);
     expect(within(section(AuthorizationGroup.Customer)).getByDisplayValue("new-standard")).toBeInTheDocument();
     expect(within(section(AuthorizationGroup.Customer)).getByDisplayValue("new-extended")).toBeInTheDocument();
@@ -147,6 +187,7 @@ it("removes credentials only from the selected group and preserves the other on 
     initial.autoryzacje = [credential(AuthorizationGroup.Sinnet), credential(AuthorizationGroup.Customer)];
     initial.autoryzacjeEx = [extendedCredential(AuthorizationGroup.Sinnet), extendedCredential(AuthorizationGroup.Customer)];
     const { unmount } = render(<CustomerView id={id} entry={initial} {...callbacks} />);
+    toggleCustomerAuthorizations();
     const customer = within(section(AuthorizationGroup.Customer));
     customer.getAllByRole("button", { name: "Usu\u0144" }).forEach(button => fireEvent.click(button));
     expect(customer.queryAllByPlaceholderText("Has\u0142o")).toHaveLength(0);
@@ -155,6 +196,7 @@ it("removes credentials only from the selected group and preserves the other on 
     reloadFromSave();
     unmount();
     renderLoadedCustomer();
+    toggleCustomerAuthorizations();
     expect(within(section(AuthorizationGroup.Customer)).queryAllByPlaceholderText("Has\u0142o")).toHaveLength(0);
     expect(within(section(AuthorizationGroup.Sinnet)).getAllByDisplayValue("pass")).toHaveLength(2);
 });
@@ -166,6 +208,7 @@ it.each([AuthorizationGroup.Sinnet, AuthorizationGroup.Customer])(
         initial.autoryzacje = [{ ...credential(group), otpSecret: undefined }];
         initial.autoryzacjeEx = [{ ...extendedCredential(group), otpSecret: "!" }];
         render(<CustomerView id={id} entry={initial} {...callbacks} />);
+        if (group === AuthorizationGroup.Customer) toggleCustomerAuthorizations();
         const view = within(section(group));
         expect(view.getByDisplayValue("TOTP nie zdefiniowany")).toBeInTheDocument();
         expect(view.getByDisplayValue(/Nieprawid.*sekret/)).toBeInTheDocument();
