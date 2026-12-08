@@ -84,10 +84,11 @@
 		"source=sinnet-terraform-config,target=/home/vscode/.terraform.d,type=volume",
 		"source=sinnet-gh-config,target=/home/vscode/.config/gh,type=volume",
 		"source=sinnet-copilot-config,target=/home/vscode/.copilot,type=volume",
+		"source=sinnet-ssh-config,target=/home/vscode/.ssh,type=volume",
 		"source=sinnet-azure-config,target=/home/vscode/.azure,type=volume"
 	],
-	"postCreateCommand": "sudo apt-get update && sudo apt-get install -y ripgrep && sudo mkdir -p /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.azure && sudo chown -R vscode:vscode /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.azure && chmod 700 /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.azure && if [ -f /home/vscode/.terraform.d/credentials.tfrc.json ]; then chmod 600 /home/vscode/.terraform.d/credentials.tfrc.json; fi",
-	"postStartCommand": "sudo mkdir -p /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.azure && sudo chown -R vscode:vscode /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.azure && chmod 700 /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.azure && if [ -f /home/vscode/.terraform.d/credentials.tfrc.json ]; then chmod 600 /home/vscode/.terraform.d/credentials.tfrc.json; fi"
+	"postCreateCommand": "sudo apt-get update && sudo apt-get install -y ripgrep && sudo mkdir -p /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.ssh /home/vscode/.azure && sudo chown -R vscode:vscode /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.ssh /home/vscode/.azure && chmod 700 /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.ssh /home/vscode/.azure && if [ -f /home/vscode/.terraform.d/credentials.tfrc.json ]; then chmod 600 /home/vscode/.terraform.d/credentials.tfrc.json; fi",
+	"postStartCommand": "sudo mkdir -p /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.ssh /home/vscode/.azure && sudo chown -R vscode:vscode /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.ssh /home/vscode/.azure && chmod 700 /home/vscode/.terraform.d /home/vscode/.config/gh /home/vscode/.copilot /home/vscode/.ssh /home/vscode/.azure && if [ -f /home/vscode/.terraform.d/credentials.tfrc.json ]; then chmod 600 /home/vscode/.terraform.d/credentials.tfrc.json; fi"
 	
 	// https://stackoverflow.com/a/75644266
 	// "mounts": [
