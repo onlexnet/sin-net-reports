@@ -41,7 +41,7 @@ const section = (group: AuthorizationGroup) => screen.getByRole("region", {
     name: group === AuthorizationGroup.Sinnet ? "Autoryzacje SinNet" : "Autoryzacje Klienta"
 });
 const toggleCustomerAuthorizations = () => fireEvent.click(screen.getByRole("button", {
-    name: "Autoryzacje Klienta:"
+    name: /^Autoryzacje Klienta(?: \(\d+\))?:$/
 }));
 const entry = (): CustomerViewEntry => ({
     KlientNazwa: "Clinic", autoryzacje: [], autoryzacjeEx: [], kontakty: []
@@ -90,13 +90,38 @@ beforeEach(() => {
     mockCustomerData = undefined;
 });
 
+it("counts standard and extended customer authorizations without counting SinNet entries", () => {
+    const initial = entry();
+    initial.autoryzacje = [
+        credential(AuthorizationGroup.Sinnet),
+        credential(AuthorizationGroup.Customer),
+        { ...credential(AuthorizationGroup.Customer), localKey: "another-customer" }
+    ];
+    initial.autoryzacjeEx = [extendedCredential(AuthorizationGroup.Sinnet), extendedCredential(AuthorizationGroup.Customer)];
+    render(<CustomerView id={id} entry={initial} {...callbacks} />);
+    expect(screen.getByRole("button", { name: "Autoryzacje Klienta (3):" }))
+        .toHaveAttribute("aria-expanded", "false");
+    expect(within(section(AuthorizationGroup.Sinnet)).getByText("Autoryzacje SinNet:")).toBeVisible();
+});
+
+it.each([false, true])("shows zero customer authorizations with SinNet entries: %s", hasSinnetEntries => {
+    const initial = entry();
+    if (hasSinnetEntries) {
+        initial.autoryzacje = [credential(AuthorizationGroup.Sinnet)];
+        initial.autoryzacjeEx = [extendedCredential(AuthorizationGroup.Sinnet)];
+    }
+    render(<CustomerView id={id} entry={initial} {...callbacks} />);
+    expect(screen.getByRole("button", { name: "Autoryzacje Klienta (0):" }))
+        .toHaveAttribute("aria-expanded", "false");
+});
+
 it("collapses customer authorizations by default and preserves edits when toggled with mouse or keyboard", async () => {
     const user = userEvent.setup();
     const initial = entry();
     initial.autoryzacje = [credential(AuthorizationGroup.Sinnet), credential(AuthorizationGroup.Customer)];
     initial.autoryzacjeEx = [extendedCredential(AuthorizationGroup.Customer)];
     render(<CustomerView id={id} entry={initial} {...callbacks} />);
-    const toggle = screen.getByRole("button", { name: "Autoryzacje Klienta:" });
+    const toggle = screen.getByRole("button", { name: "Autoryzacje Klienta (2):" });
     const customer = within(section(AuthorizationGroup.Customer));
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(customer.queryByRole("combobox")).not.toBeInTheDocument();
@@ -105,16 +130,20 @@ it("collapses customer authorizations by default and preserves edits when toggle
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAccessibleName("Autoryzacje Klienta:");
     expect(customer.getByRole("combobox")).toBeVisible();
     customer.getAllByPlaceholderText("Has\u0142o").forEach(input => expect(input).toBeVisible());
     fireEvent.change(customer.getAllByPlaceholderText("Has\u0142o")[1], { target: { value: "edited-password" } });
     await user.click(toggle);
+    expect(toggle).toHaveAccessibleName("Autoryzacje Klienta (2):");
     expect(customer.getByDisplayValue("edited-password")).not.toBeVisible();
     await user.keyboard("{Enter}");
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAccessibleName("Autoryzacje Klienta:");
     expect(customer.getByDisplayValue("edited-password")).toBeVisible();
     await user.keyboard(" ");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAccessibleName("Autoryzacje Klienta (2):");
 
     fireEvent.click(screen.getByRole("button", { name: "Zapisz i wyjd\u017a" }));
     expect(mockSave.mock.calls[0][0].variables.secrets).toEqual(expect.arrayContaining([
@@ -138,6 +167,10 @@ it("shows both empty sections in order and adds both formats to the selected gro
         expect(view.getAllByText("SIMP")).toHaveLength(2);
         expect(view.getAllByPlaceholderText("U\u017cytkownik")).toHaveLength(2);
     }
+    toggleCustomerAuthorizations();
+    expect(screen.getByRole("button", { name: "Autoryzacje Klienta (2):" }))
+        .toHaveAttribute("aria-expanded", "false");
+    expect(mockSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Zapisz i wyjd\u017a" }));
     const { variables } = mockSave.mock.calls[0][0];
     expect(variables.secrets.map(it => [it.location, it.authorizationGroup])).toEqual([
@@ -192,6 +225,10 @@ it("removes credentials only from the selected group and preserves the other on 
     customer.getAllByRole("button", { name: "Usu\u0144" }).forEach(button => fireEvent.click(button));
     expect(customer.queryAllByPlaceholderText("Has\u0142o")).toHaveLength(0);
     expect(within(section(AuthorizationGroup.Sinnet)).getAllByPlaceholderText("Has\u0142o")).toHaveLength(2);
+    toggleCustomerAuthorizations();
+    expect(screen.getByRole("button", { name: "Autoryzacje Klienta (0):" }))
+        .toHaveAttribute("aria-expanded", "false");
+    expect(mockSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Zapisz i wyjd\u017a" }));
     reloadFromSave();
     unmount();

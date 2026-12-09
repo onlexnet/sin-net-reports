@@ -366,6 +366,10 @@ export const CustomerView: React.FC<CustomerViewProps> = props => {
         )
     }
 
+    const customerAuthorizationCount =
+        model.Autoryzacje.filter(item => item.authorizationGroup === AuthorizationGroup.Customer).length +
+        model.AutoryzacjeEx.filter(item => item.authorizationGroup === AuthorizationGroup.Customer).length;
+
     return (
         <PageContentContainer className="flex h-full min-h-0 flex-col">
             <div className="shrink-0">
@@ -639,7 +643,7 @@ export const CustomerView: React.FC<CustomerViewProps> = props => {
                             {customerAuthorizationsExpanded
                                 ? <ChevronDown aria-hidden="true" />
                                 : <ChevronRight aria-hidden="true" />}
-                            {label}:
+                            {label}{!customerAuthorizationsExpanded && ` (${customerAuthorizationCount})`}:
                         </Button>
                     ) : (
                         <span className="text-sm font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">{label}:</span>
